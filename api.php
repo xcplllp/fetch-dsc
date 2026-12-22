@@ -4,7 +4,8 @@
  * Performs complete CRUD operations on the dsc_registry table.
  * Automatically handles schema creation on initialization.
  */
-require_once 'config.php';
+require_once __DIR__ . '/auth.php';
+requireApiLogin();
 
 ini_set('display_errors', 0);
 error_reporting(E_ALL);
@@ -37,7 +38,7 @@ try {
         INDEX (`serial_number`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
 } catch (PDOException $e) {
-    jsonResponse(false, 'Failed to initialize database table dsc_registry: ' . $e->getMessage(), null, 500);
+    jsonResponse(false, 'Failed to initialize database table dsc_registry. Please try again.', null, 500);
 }
 
 $action = $_GET['action'] ?? 'list';
@@ -79,7 +80,7 @@ switch ($action) {
                 'stats' => $stats
             ]);
         } catch (PDOException $e) {
-            jsonResponse(false, 'Database fetch error: ' . $e->getMessage(), null, 500);
+            jsonResponse(false, 'Database fetch error. Please try again.', null, 500);
         }
         break;
         
@@ -174,7 +175,7 @@ switch ($action) {
                 ]);
             }
         } catch (PDOException $e) {
-            jsonResponse(false, 'Failed to save DSC token: ' . $e->getMessage(), null, 500);
+            jsonResponse(false, 'Failed to save DSC token. Please try again.', null, 500);
         }
         break;
         
@@ -252,7 +253,7 @@ switch ($action) {
             
             jsonResponse(true, 'DSC record updated successfully');
         } catch (PDOException $e) {
-            jsonResponse(false, 'Failed to update DSC: ' . $e->getMessage(), null, 500);
+            jsonResponse(false, 'Failed to update DSC. Please try again.', null, 500);
         }
         break;
         
@@ -274,7 +275,7 @@ switch ($action) {
             
             jsonResponse(true, 'DSC record deleted successfully');
         } catch (PDOException $e) {
-            jsonResponse(false, 'Failed to delete DSC record: ' . $e->getMessage(), null, 500);
+            jsonResponse(false, 'Failed to delete DSC record. Please try again.', null, 500);
         }
         break;
         

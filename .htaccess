@@ -1,0 +1,5 @@
+# Keep secrets and tooling out of reach of the browser (Apache / Hostinger)
+<FilesMatch "^(\.env|\.env\..*|db_config\.json|\.git.*)$">
+    Require all denied
+</FilesMatch>
+RedirectMatch 404 ^/(tools|\.git)(/|$)

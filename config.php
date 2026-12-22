@@ -1,87 +1,73 @@
 <?php
 /**
- * DSC Reader - System Configuration & Database Loader
- * Automatically detects and parses database credentials from the caakanksha.com .env file
+ * DSC Reader - configuration.
+ *
+ * Every secret comes from a `.env` file next to this file (see .env.example) or from server environment variables.
+ * Nothing secret is written in code: an earlier version had a database password here, which was public on GitHub.
  */
 
-// Global database configuration
-define('ENV_PATHS', [
-    'D:/work/caakanksha.com/akanksha_shashank_associates/.env',
-    '../caakanksha.com/akanksha_shashank_associates/.env',
-    __DIR__ . '/.env'
-]);
+define('APP_ROOT', __DIR__);
 
-define('DB_FALLBACK', [
-    'host' => 'localhost',
-    'port' => '3306',
-    'database' => 'u495408944_portal',
-    'username' => 'u495408944_portal',
-    'password' => 'REMOVED-SECRET'
-]);
-
-/**
- * Load and parse .env files
- */
-function loadEnv() {
-    foreach (ENV_PATHS as $path) {
-        if (file_exists($path)) {
-            $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-            $env = [];
-            foreach ($lines as $line) {
-                // Skip comments
-                if (strpos(trim($line), '#') === 0) continue;
-                
-                $parts = explode('=', $line, 2);
-                if (count($parts) === 2) {
-                    $key = trim($parts[0]);
-                    $val = trim($parts[1]);
-                    // Strip quotes if present
-                    $val = trim($val, '"\'');
-                    $env[$key] = $val;
-                }
+function loadEnv(): array
+{
+    static $env = null;
+    if ($env !== null) {
+        return $env;
+    }
+    $env = [];
+    $path = APP_ROOT . '/.env';
+    if (is_file($path)) {
+        foreach (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+            $line = trim($line);
+            if ($line === '' || $line[0] === '#' || strpos($line, '=') === false) {
+                continue;
             }
-            return $env;
+            [$k, $v] = explode('=', $line, 2);
+            $env[trim($k)] = trim(trim($v), "\"'");
         }
     }
-    return [];
+    foreach (['DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD', 'DSC_ADMIN_PASSWORD_HASH'] as $k) {
+        if (!isset($env[$k]) && getenv($k) !== false) {
+            $env[$k] = getenv($k);
+        }
+    }
+    return $env;
 }
 
-/**
- * Establish a PDO database connection
- */
-function getDBConnection() {
+function envValue(string $key, ?string $default = null): ?string
+{
     $env = loadEnv();
-    
-    $host = $env['DB_HOST'] ?? DB_FALLBACK['host'];
-    $port = $env['DB_PORT'] ?? DB_FALLBACK['port'];
-    $dbname = $env['DB_DATABASE'] ?? DB_FALLBACK['database'];
-    $username = $env['DB_USERNAME'] ?? DB_FALLBACK['username'];
-    $password = $env['DB_PASSWORD'] ?? DB_FALLBACK['password'];
-    
+    return isset($env[$key]) && $env[$key] !== '' ? $env[$key] : $default;
+}
+
+/** PDO connection, or null when the settings are missing or wrong (callers show a generic message). */
+function getDBConnection(): ?PDO
+{
+    $name = envValue('DB_DATABASE');
+    $user = envValue('DB_USERNAME');
+    if (!$name || !$user) {
+        error_log('DSC Reader: DB_DATABASE / DB_USERNAME missing in .env');
+        return null;
+    }
+    $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', envValue('DB_HOST', 'localhost'), envValue('DB_PORT', '3306'), $name);
     try {
-        $dsn = "mysql:host=$host;port=$port;dbname=$dbname;charset=utf8mb4";
-        $options = [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        return new PDO($dsn, $user, (string) envValue('DB_PASSWORD', ''), [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,
-        ];
-        return new PDO($dsn, $username, $password, $options);
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]);
     } catch (PDOException $e) {
-        // Return null on failure; we will catch and display error in the UI
+        error_log('DSC Reader: database connection failed: ' . $e->getMessage());
         return null;
     }
 }
 
-/**
- * Standard API JSON response helper
- */
-function jsonResponse($success, $message, $data = null, $code = 200) {
+/** Standard API JSON response. */
+function jsonResponse($success, $message, $data = null, $code = 200)
+{
     http_response_code($code);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode([
-        'success' => $success,
-        'message' => $message,
-        'data' => $data
-    ]);
+    header('Cache-Control: no-store');
+    echo json_encode(['success' => $success, 'message' => $message, 'data' => $data]);
     exit;
 }

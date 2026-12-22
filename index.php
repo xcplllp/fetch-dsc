@@ -1,8 +1,11 @@
+<?php require_once __DIR__ . '/auth.php'; requireLoginPage(); $csrf = csrfToken(); ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars($csrf) ?>">
+    <meta name="robots" content="noindex">
     <title>DSC Ledger - Standalone Registry Spreadsheet</title>
     <!-- Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -299,6 +302,7 @@
     <div class="toast-container" id="toast-container"></div>
 
     <!-- Scripts -->
+    <a href="logout.php" style="position:fixed;right:16px;bottom:16px;background:#0b1220;color:#fff;border-radius:999px;padding:8px 14px;font:600 13px system-ui;text-decoration:none">Sign out</a>
     <script src="assets/js/api-client.js"></script>
     <script src="assets/js/app.js"></script>
 </body>
